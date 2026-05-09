@@ -134,10 +134,10 @@ namespace PdfiumViewer
                 return false;
             }
             if (((flag & PdfTextStyleFlags.AnnotationColor) != 0)
-                && ((style1.UnderlineColor != style2.UnderlineColor)
-                    || (style1.StrikeoutColor != style2.StrikeoutColor)
-                    || (style1.HighlightColor != style2.HighlightColor)
-                    || (style1.SquigglyColor != style2.SquigglyColor)))
+                && (   (((flag & PdfTextStyleFlags.Underline) != 0) && (style1.UnderlineColor != style2.UnderlineColor))
+                    || (((flag & PdfTextStyleFlags.Strikethrough) != 0) && (style1.StrikeoutColor != style2.StrikeoutColor))
+                    || (((flag & PdfTextStyleFlags.Highlight) != 0) && (style1.HighlightColor != style2.HighlightColor))
+                    || (((flag & PdfTextStyleFlags.Squiggly) != 0) && (style1.SquigglyColor != style2.SquigglyColor))))
             {
                 return false;
             }

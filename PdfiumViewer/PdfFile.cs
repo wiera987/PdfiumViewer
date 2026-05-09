@@ -863,8 +863,8 @@ namespace PdfiumViewer
                             Math.Max(Math.Max(quadPoints.y1, quadPoints.y2), Math.Max(quadPoints.y3, quadPoints.y4)) - Math.Min(Math.Min(quadPoints.y1, quadPoints.y2), Math.Min(quadPoints.y3, quadPoints.y4))
                         );
 
-                        // Check if the character bounds intersect with the annotation bounds
-                        if (!charBounds.IntersectsWith(annotBounds))
+                        // Check if the character bounds are contained within the annotation bounds.
+                        if (!annotBounds.Contains(charBounds))
                             continue;
 
                         if (subtype == NativeMethods.FPDF_ANNOTATION_SUBTYPE.UNDERLINE)
@@ -945,6 +945,11 @@ namespace PdfiumViewer
                     if (colorFill != Color.Empty)
                     {
                         textStyle.SetColor(subtype, colorFill);
+                        return true;
+                    }
+                    if (colorStroke != Color.Empty)
+                    {
+                        textStyle.SetColor(subtype, colorStroke);
                         return true;
                     }
                 }
