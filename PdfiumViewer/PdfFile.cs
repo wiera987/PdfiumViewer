@@ -300,9 +300,41 @@ namespace PdfiumViewer
                 {
                     NativeMethods.FPDFText_GetRect(pageData.TextPage, i, out var left, out var top, out var right, out var bottom);
 
+                    //Console.WriteLine($"TOP:{top} BTM:{bottom}, LEFT:{left} RIGHT:{right}  with Length{textSpan.Length}");
+
+                    double width = Math.Abs(right - left);
+                    double height = Math.Abs(bottom - top);
+
+                    // Custom issue #1: Workaround for whitespace returning empty Rect.
+                    if ((width < 0.001) || (height < 0.001))
+                    {
+                        if (NativeMethods.FPDFText_GetLooseCharBox(pageData.TextPage, textSpan.Offset, out var looseRect))
+                        {
+                            double looseWidth = Math.Abs(looseRect.right - looseRect.left);
+                            double looseHeight = Math.Abs(looseRect.bottom - looseRect.top);
+
+                            if ((looseWidth < 0.001) && (looseHeight < 0.001))
+                            {
+                                // Likely a newline character, so no correction is applied.
+                                RectangleF nobounds = new RectangleF(0,0,0,0);
+                                result.Add(new PdfRectangle(textSpan.Page, nobounds));
+                                continue;
+                            }
+
+                            if (width < 0.1)
+                            {
+                                // Likely a whitespace character, so it is corrected using FPDFText_GetLooseCharBox().
+                                left = looseRect.left;
+                                right = looseRect.right;
+                                top = looseRect.top + 0.01;
+                                bottom = looseRect.bottom;
+                            }
+                        }
+                    }
+
+                    // Correct the height so that it is greater than the Rect height but less than the LooseRect height.
                     double looseTop = top;
                     double looseBottom = bottom;
-                    //Console.WriteLine($"TOP:{top} BTM:{bottom}, LEFT:{left} RIGHT:{right}  with Length{textSpan.Length}");
 
                     for (int charIndex = textSpan.Offset; charIndex < textSpan.Offset + textSpan.Length; charIndex++)
                     {
@@ -318,8 +350,13 @@ namespace PdfiumViewer
                             //Console.WriteLine($"{charIndex}: TOP:{looseTop} {looseRect.top-looseTop}, BTM:{looseBottom} {looseRect.bottom- looseBottom} / {looseRect.left}");
                         }
                     }
-    
-                    RectangleF bounds = new RectangleF((float)left, (float)looseTop, (float)(right - left), (float)(looseBottom - looseTop));
+                    double looseCenter = (looseTop + looseBottom) / 2;
+                    double halfHeight = Math.Abs(looseBottom - looseTop) / 2;
+
+                    top = looseCenter + halfHeight * 0.66;
+                    bottom = looseCenter - halfHeight * 0.66;
+
+                    RectangleF bounds = new RectangleF((float)left, (float)top, (float)(right - left), (float)(bottom - top));
 
                     result.Add(new PdfRectangle(textSpan.Page, bounds));
                 }
