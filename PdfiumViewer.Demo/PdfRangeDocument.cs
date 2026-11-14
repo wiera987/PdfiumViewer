@@ -303,6 +303,11 @@ namespace PdfiumViewer.Demo
             return _document.CountCharacters(page);
         }
 
+        public PdfTextStyle GetTextStyle(int page, int charIndex)
+        {
+            return _document.GetTextStyle(TranslatePage(page), charIndex);
+        }
+
         private int TranslatePage(int page)
         {
             if (page < 0 || page >= PageCount)

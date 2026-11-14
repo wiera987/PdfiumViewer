@@ -100,6 +100,8 @@
     <Compile Include="PdfRenderer.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="PdfRenderer.CompareBounds.cs" />
+    <Compile Include="PdfBoundsRotationFallback.cs" />
     <Compile Include="PdfMatches.cs" />
     <Compile Include="PdfRotation.cs" />
     <Compile Include="PdfViewer.cs">

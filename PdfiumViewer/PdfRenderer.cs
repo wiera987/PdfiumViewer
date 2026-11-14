@@ -14,7 +14,7 @@ namespace PdfiumViewer
     /// <summary>
     /// Control to render PDF documents.
     /// </summary>
-    public class PdfRenderer : PanningZoomingScrollControl
+    public partial class PdfRenderer : PanningZoomingScrollControl
     {
         private static readonly double _textToleranceX = 0.0;
         private static readonly double _textToleranceY = 8.0;
@@ -164,13 +164,13 @@ namespace PdfiumViewer
                         // if an earlier page is small but has a visible bounds rectangle
                         // and a later page is large but has no visible bounds rectangle,
                         // the earlier page is set as the comparison page.
-                        if (!_compareBounds.IsEmpty)
+                        if (!IsEmptyCompareBounds)
                         {
-                            if ((dispOccupancy > 0) && (page + 1 < Document.PageSizes.Count))
+                            if ((dispOccupancy > 0) && (page + 1 < Document.PageSizes.Count) && !GetCompareBounds(page).IsEmpty)
                             {
                                 // The calculation of whether the bounds rectangle is displayed follows OnPaint().
-                                var bounds = BoundsFromPdf(new PdfRectangle(page + 1, _compareBounds));
-                                if (clientArea.Bottom < bounds.Top)
+                                var pageBounds = GetCompareBounds(page + 1);
+                                if (pageBounds.IsEmpty || clientArea.Bottom < BoundsFromPdf(new PdfRectangle(page + 1, pageBounds)).Top)
                                 {
                                     return page;
                                 }
@@ -226,7 +226,8 @@ namespace PdfiumViewer
         }
 
         /// <summary>
-        /// Gets or sets the Boundary for comparison
+        /// Gets or sets an absolute PDF-coordinate comparison region shared across pages.
+        /// Setting this property clears proportional selection; RectangleF.Empty clears the region.
         /// </summary>
         public RectangleF CompareBounds
         {
@@ -245,6 +246,8 @@ namespace PdfiumViewer
                 }
 
                 Debug.Assert(value.Width >= 0 && value.Height >= 0);
+                _compareBoundsSourcePage = -1;
+                _relativeCompareBounds = RectangleF.Empty;
                 _compareBounds = value;
                 Invalidate();
             }
@@ -355,6 +358,9 @@ namespace PdfiumViewer
             _isSelectingText = false;
 
             _compareBounds = Rectangle.Empty;
+            _compareBoundsSourcePage = -1;
+            _relativeCompareBounds = RectangleF.Empty;
+            _comparePageGeometries.Clear();
             zoomLocation = new Point(-999, -999);   // Cancel zoom position when scrolling.
             zoomPdfLocation = new PdfPoint(0, zoomLocation);
         }
@@ -995,14 +1001,27 @@ namespace PdfiumViewer
 
         private void DrawCompareBounds(Graphics graphics, int page)
         {
-           var bounds = BoundsFromPdf(new PdfRectangle(page, _compareBounds));
+            var pdfBounds = GetCompareBounds(page);
+            if (pdfBounds.IsEmpty)
+                return;
 
-            if (!bounds.IsEmpty)
+            var bounds = BoundsFromPdf(new PdfRectangle(page, pdfBounds));
+            var pageBounds = _pageCache[page].Bounds;
+            var offset = GetScrollOffset();
+            pageBounds.Offset(offset.Width, offset.Height);
+            var state = graphics.Save();
+            try
             {
+                // Clip the pen as well as the logical region so it cannot extend into adjacent pages.
+                graphics.SetClip(pageBounds, System.Drawing.Drawing2D.CombineMode.Intersect);
                 using (var pen = new Pen(Color.Crimson, 2))
                 {
                     graphics.DrawRectangle(pen, bounds);
                 }
+            }
+            finally
+            {
+                graphics.Restore(state);
             }
         }
 
@@ -1756,12 +1775,13 @@ namespace PdfiumViewer
         /// <returns>True if the page has markers, otherwise false.</returns>
         public bool HasMarkers(int page)
         {
+            var comparisonBounds = GetCompareBounds(page);
             foreach (var marker in Markers)
             {
                 if (marker.Page != page)
                     continue;
 
-                if (_compareBounds.IsEmpty)
+                if (IsEmptyCompareBounds)
                 {
                     // If compareBounds is not specified, the marker must exist.
                     return true;
@@ -1770,7 +1790,7 @@ namespace PdfiumViewer
                 {
                     // If compareBounds is specified, the marker is within the bounds.
                     var pdfmarker = (PdfMarker)marker;
-                    if (_compareBounds.Contains(pdfmarker.Bounds))
+                    if (!comparisonBounds.IsEmpty && comparisonBounds.Contains(pdfmarker.Bounds))
                     {
                         return true;
                     }
