@@ -20,6 +20,18 @@ namespace PdfiumViewer
         private PdfFile _file;
         private readonly List<SizeF> _pageSizes;
 
+        // New password dialogs copy these captions once. Null keeps the designer's English default.
+        /// <summary>Gets or sets the caption for new password dialogs.</summary>
+        public static string PasswordDialogTitle { get; set; }
+        /// <summary>Gets or sets the instructions for new password dialogs.</summary>
+        public static string PasswordDialogPrompt { get; set; }
+        /// <summary>Gets or sets the label beside the password input.</summary>
+        public static string PasswordDialogLabel { get; set; }
+        /// <summary>Gets or sets the accept button caption for new password dialogs.</summary>
+        public static string PasswordDialogAcceptText { get; set; }
+        /// <summary>Gets or sets the cancel button caption for new password dialogs.</summary>
+        public static string PasswordDialogCancelText { get; set; }
+
         /// <summary>
         /// Initializes a new instance of the PdfDocument class with the provided path.
         /// </summary>

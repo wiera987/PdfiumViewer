@@ -19,6 +19,11 @@ namespace PdfiumViewer
         {
             InitializeComponent();
 
+            Text = PdfDocument.PasswordDialogTitle ?? Text;
+            _helpLabel.Text = PdfDocument.PasswordDialogPrompt ?? _helpLabel.Text;
+            label2.Text = PdfDocument.PasswordDialogLabel ?? label2.Text;
+            _acceptButton.Text = PdfDocument.PasswordDialogAcceptText ?? _acceptButton.Text;
+            _cancelButton.Text = PdfDocument.PasswordDialogCancelText ?? _cancelButton.Text;
             UpdateEnabled();
         }
 
