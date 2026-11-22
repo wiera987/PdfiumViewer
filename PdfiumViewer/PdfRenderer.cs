@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Policy;
 using System.Text;
@@ -1421,9 +1422,10 @@ namespace PdfiumViewer
 
         private void HandleMouseDownForLinks(MouseEventArgs e)
         {
+            // A new press clears the pending link. Only a left press can start a link click.
             _dragState = null;
 
-            if (_cachedLink != null)
+            if (e.Button == MouseButtons.Left && _cachedLink != null)
             {
                 _dragState = new DragState
                 {
@@ -1435,7 +1437,7 @@ namespace PdfiumViewer
 
         private void HandleMouseUpForLinks(MouseEventArgs e)
         {
-            if (_dragState == null)
+            if (e.Button != MouseButtons.Left || _dragState == null)
                 return;
 
             int dx = Math.Abs(e.Location.X - _dragState.Location.X);
@@ -1454,28 +1456,83 @@ namespace PdfiumViewer
             }
         }
 
+        /// <summary>
+        /// Notify the host before taking the default action for a link.
+        /// Eligible web URLs can open when the host leaves the click unhandled.
+        /// </summary>
         private void HandleLinkClick(LinkClickEventArgs e)
         {
             OnLinkClick(e);
 
             if (e.Handled)
+            {
                 return;
+            }
 
             if (e.Link.TargetPage.HasValue)
-                Page = e.Link.TargetPage.Value;
-
-            if (e.Link.Uri != null)
             {
-                try
+                Page = e.Link.TargetPage.Value;
+                return;
+            }
+
+            string target = e.Link.Uri;
+            if (!IsDefaultWebTarget(target))
+            {
+                return;
+            }
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = target,
+                UseShellExecute = true,
+                ErrorDialog = false
+            };
+
+            Process process;
+            try
+            {
+                process = Process.Start(startInfo);
+            }
+            catch (Win32Exception ex)
+            {
+                Debug.WriteLine("Failed to open the web link. " + ex.Message);
+                return;
+            }
+
+            process?.Dispose();
+        }
+
+        /// <summary>
+        /// Checks the URL and its text before using the default web link action.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item><description>Require a nonempty target without leading or trailing whitespace.</description></item>
+        /// <item><description>Require a well-formed absolute HTTP or HTTPS URL with a host.</description></item>
+        /// <item><description>Reject control and format characters, double quotes, and line or paragraph separators.</description></item>
+        /// </list>
+        /// </remarks>
+        private static bool IsDefaultWebTarget(string target)
+        {
+            if (string.IsNullOrEmpty(target) || target != target.Trim() ||
+                !Uri.TryCreate(target, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+                uri.Host.Length == 0 || !uri.IsWellFormedOriginalString())
+            {
+                return false;
+            }
+
+            for (int i = 0; i < target.Length; i++)
+            {
+                char character = target[i];
+                if (char.IsControl(character) || character == '"' || character == '\u2028' ||
+                    character == '\u2029' || CharUnicodeInfo.GetUnicodeCategory(target, i) == UnicodeCategory.Format)
                 {
-                    Process.Start(e.Link.Uri);
-                }
-                catch
-                {
-                    // Some browsers (Firefox) will cause an exception to
-                    // be thrown (when it auto-updates).
+                    return false;
                 }
             }
+
+            return true;
         }
 
         private void HandleMouseDownForTextSelection(MouseEventArgs e)

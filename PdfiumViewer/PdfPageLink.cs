@@ -16,12 +16,12 @@ namespace PdfiumViewer
         public RectangleF Bounds { get; private set; }
 
         /// <summary>
-        /// The target of the link.
+        /// The zero-based target page in the current document, if available.
         /// </summary>
         public int? TargetPage { get; private set; }
 
         /// <summary>
-        /// The target URI of the link.
+        /// The URI supplied by the PDF, if available. Validate it before opening it.
         /// </summary>
         public string Uri { get; private set; }
 

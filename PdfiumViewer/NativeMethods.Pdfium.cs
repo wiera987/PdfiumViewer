@@ -417,7 +417,7 @@ namespace PdfiumViewer
             }
         }
 
-        public static uint FPDFDest_GetDestPageIndex(IntPtr document, IntPtr dest)
+        public static int FPDFDest_GetDestPageIndex(IntPtr document, IntPtr dest)
         {
             lock (LockString)
             {
@@ -457,7 +457,7 @@ namespace PdfiumViewer
             }
         }
 
-        public static uint FPDFAction_GetURIPath(IntPtr document, IntPtr action, StringBuilder buffer, uint buflen)
+        public static uint FPDFAction_GetURIPath(IntPtr document, IntPtr action, byte[] buffer, uint buflen)
         {
             lock (LockString)
             {
@@ -495,7 +495,7 @@ namespace PdfiumViewer
                 return Imports.FPDFBookmark_GetDest(document, bookmark);
         }
 
-        public static uint FPDF_ActionGetType(IntPtr action)
+        public static FPDF_ACTION_TYPE FPDFAction_GetType(IntPtr action)
         {
             lock (LockString)
                 return Imports.FPDFAction_GetType(action);
@@ -990,7 +990,7 @@ namespace PdfiumViewer
             public static extern IntPtr FPDFLink_GetDest(IntPtr document, IntPtr link);
 
             [DllImport("pdfium.dll")]
-            public static extern uint FPDFDest_GetDestPageIndex(IntPtr document, IntPtr dest);
+            public static extern int FPDFDest_GetDestPageIndex(IntPtr document, IntPtr dest);
 
             [DllImport("pdfium.dll")]
             public static extern bool FPDFLink_GetAnnotRect(IntPtr linkAnnot, out FS_RECTF rect);
@@ -1005,7 +1005,7 @@ namespace PdfiumViewer
             public static extern IntPtr FPDFLink_GetAction(IntPtr link);
 
             [DllImport("pdfium.dll")]
-            public static extern uint FPDFAction_GetURIPath(IntPtr document, IntPtr action, StringBuilder buffer, uint buflen);
+            public static extern uint FPDFAction_GetURIPath(IntPtr document, IntPtr action, [Out] byte[] buffer, uint buflen);
 
             [DllImport("pdfium.dll")]
             public static extern IntPtr FPDFBookmark_GetFirstChild(IntPtr document, IntPtr bookmark);
@@ -1023,7 +1023,7 @@ namespace PdfiumViewer
             public static extern IntPtr FPDFBookmark_GetDest(IntPtr document, IntPtr bookmark);
 
             [DllImport("pdfium.dll")]
-            public static extern uint FPDFAction_GetType(IntPtr action);
+            public static extern FPDF_ACTION_TYPE FPDFAction_GetType(IntPtr action);
 
             [DllImport("pdfium.dll")]
             public static extern uint FPDF_GetLastError();
@@ -1225,6 +1225,12 @@ namespace PdfiumViewer
             private IntPtr FFI_PostRequestURL;
 
             private IntPtr FFI_PutRequestURL;
+        }
+
+        public enum FPDF_ACTION_TYPE : uint
+        {
+            GOTO = 1,
+            URI = 3
         }
 
         public enum FPDF_UNSP

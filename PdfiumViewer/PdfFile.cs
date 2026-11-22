@@ -15,6 +15,8 @@ namespace PdfiumViewer
     internal class PdfFile : IDisposable
     {
         private static readonly Encoding FPDFEncoding = new UnicodeEncoding(false, false, false);
+        private static readonly Encoding UriEncoding = new UTF8Encoding(false, true);
+        private const int MaxLinkUriBytes = 1024;
         private const int MaxCachedPages = 6;
 
         private IntPtr _document;
@@ -79,49 +81,87 @@ namespace PdfiumViewer
             return true;
         }
 
+        // Expose links to this document and URI actions that the host can handle.
         public PdfPageLinks GetPageLinks(int pageNumber, Size pageSize)
         {
             if (_disposed)
                 throw new ObjectDisposedException(GetType().Name);
 
             var links = new List<PdfPageLink>();
-
             var pageData = GetPageData(_document, _form, pageNumber);
+            int index = 0;
+
+            while (NativeMethods.FPDFLink_Enumerate(pageData.Page, ref index, out var annotation))
             {
-                int link = 0;
-                IntPtr annotation;
+                int targetPage = -1;
+                string uri = null;
+                var action = NativeMethods.FPDFLink_GetAction(annotation);
+                var actionType = NativeMethods.FPDFAction_GetType(action);
 
-                while (NativeMethods.FPDFLink_Enumerate(pageData.Page, ref link, out annotation))
+                // PDFium also returns destinations from GoToR and GoToE. Only a direct
+                // destination or GoTo identifies a page in the current document.
+                if (action == IntPtr.Zero || actionType == FPDF_ACTION_TYPE.GOTO)
                 {
-                    var destination = NativeMethods.FPDFLink_GetDest(_document, annotation);
-                    int? target = null;
-                    string uri = null;
+                    targetPage = GetLocalPageIndex(NativeMethods.FPDFLink_GetDest(_document, annotation), _pageData.Count);
+                }
+                else if (actionType == FPDF_ACTION_TYPE.URI)
+                {
+                    uri = ReadLinkUri(action);
+                }
 
-                    if (destination != IntPtr.Zero)
-                        target = (int)NativeMethods.FPDFDest_GetDestPageIndex(_document, destination);
-
-                    var action = NativeMethods.FPDFLink_GetAction(annotation);
-                    if (action != IntPtr.Zero)
-                    {
-                        const uint length = 1024;
-                        var sb = new StringBuilder(1024);
-                        NativeMethods.FPDFAction_GetURIPath(_document, action, sb, length);
-
-                        uri = sb.ToString();
-                    }
-
-                    if (NativeMethods.FPDFLink_GetAnnotRect(annotation, out var rect) && (target.HasValue || uri != null))
-                    {
-                        links.Add(new PdfPageLink(
-                            new RectangleF(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top),
-                            target,
-                            uri
-                        ));
-                    }
+                if ((targetPage >= 0 || uri != null) && NativeMethods.FPDFLink_GetAnnotRect(annotation, out var rect))
+                {
+                    links.Add(new PdfPageLink(
+                        new RectangleF(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top),
+                        targetPage >= 0 ? (int?)targetPage : null,
+                        uri
+                    ));
                 }
             }
 
             return new PdfPageLinks(links);
+        }
+
+        /// <summary>
+        /// PDFium returns a byte count including the terminator and leaves the buffer
+        /// untouched if it is too small. Reject incomplete or undecodable targets.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item><description>Require a nonempty URI that fits the buffer, with NUL only at the end.</description></item>
+        /// <item><description>Decode the bytes before the terminator as strict UTF-8.</description></item>
+        /// </list>
+        /// </remarks>
+        private string ReadLinkUri(IntPtr action)
+        {
+            var buffer = new byte[MaxLinkUriBytes];
+
+            uint length = NativeMethods.FPDFAction_GetURIPath(_document, action, buffer, (uint)buffer.Length);
+
+            if (length <= 1 || length > buffer.Length ||
+                Array.IndexOf(buffer, (byte)0, 0, (int)length) != (int)length - 1)
+            {
+                return null;
+            }
+
+            try
+            {
+                return UriEncoding.GetString(buffer, 0, (int)length - 1);
+            }
+            catch (DecoderFallbackException)
+            {
+                return null;
+            }
+        }
+
+        private int GetLocalPageIndex(IntPtr destination, int pageCount)
+        {
+            if (destination == IntPtr.Zero)
+            {
+                return -1;
+            }
+            int page = NativeMethods.FPDFDest_GetDestPageIndex(_document, destination);
+            return page >= 0 && page < pageCount ? page : -1;
         }
 
         public List<SizeF> GetPDFDocInfo()
@@ -185,35 +225,28 @@ namespace PdfiumViewer
 
             Bookmarks = new PdfBookmarkCollection();
 
-            LoadBookmarks(Bookmarks, NativeMethods.FPDF_BookmarkGetFirstChild(document, IntPtr.Zero));
+            LoadBookmarks(Bookmarks, NativeMethods.FPDF_BookmarkGetFirstChild(document, IntPtr.Zero),
+                NativeMethods.FPDF_GetPageCount(document));
         }
 
-        private void LoadBookmarks(PdfBookmarkCollection bookmarks, IntPtr bookmark)
+        private void LoadBookmarks(PdfBookmarkCollection bookmarks, IntPtr bookmark, int pageCount)
         {
-            if (bookmark == IntPtr.Zero)
-                return;
-
-            bookmarks.Add(LoadBookmark(bookmark));
-            while ((bookmark = NativeMethods.FPDF_BookmarkGetNextSibling(_document, bookmark)) != IntPtr.Zero)
-                bookmarks.Add(LoadBookmark(bookmark));
+            while (bookmark != IntPtr.Zero)
+            {
+                bookmarks.Add(LoadBookmark(bookmark, pageCount));
+                bookmark = NativeMethods.FPDF_BookmarkGetNextSibling(_document, bookmark);
+            }
         }
 
-        private PdfBookmark LoadBookmark(IntPtr bookmark)
+        private PdfBookmark LoadBookmark(IntPtr bookmark, int pageCount)
         {
             var result = new PdfBookmark
             {
                 Title = GetBookmarkTitle(bookmark),
-                PageIndex = (int)GetBookmarkPageIndex(bookmark)
+                PageIndex = GetBookmarkPageIndex(bookmark, pageCount)
             };
 
-            //Action = NativeMethods.FPDF_BookmarkGetAction(_bookmark);
-            //if (Action != IntPtr.Zero)
-            //    ActionType = NativeMethods.FPDF_ActionGetType(Action);
-
-            var child = NativeMethods.FPDF_BookmarkGetFirstChild(_document, bookmark);
-            if (child != IntPtr.Zero)
-                LoadBookmarks(result.Children, child);
-
+            LoadBookmarks(result.Children, NativeMethods.FPDF_BookmarkGetFirstChild(_document, bookmark), pageCount);
             return result;
         }
 
@@ -230,13 +263,16 @@ namespace PdfiumViewer
             return result;
         }
 
-        private uint GetBookmarkPageIndex(IntPtr bookmark)
+        // Keep outline entries and their children even when the entry has no local target.
+        private int GetBookmarkPageIndex(IntPtr bookmark, int pageCount)
         {
-            IntPtr dest = NativeMethods.FPDF_BookmarkGetDest(_document, bookmark);
-            if (dest != IntPtr.Zero)
-                return NativeMethods.FPDFDest_GetDestPageIndex(_document, dest);
+            var action = NativeMethods.FPDF_BookmarkGetAction(bookmark);
+            if (action != IntPtr.Zero && NativeMethods.FPDFAction_GetType(action) != FPDF_ACTION_TYPE.GOTO)
+            {
+                return -1;
+            }
 
-            return 0;
+            return GetLocalPageIndex(NativeMethods.FPDF_BookmarkGetDest(_document, bookmark), pageCount);
         }
 
         public PdfMatches Search(string text, bool matchCase, bool wholeWord, int startPage, int endPage)

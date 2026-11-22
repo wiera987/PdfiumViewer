@@ -197,7 +197,7 @@ namespace PdfiumViewer
             {
                 PdfBookmark bookmark = (PdfBookmark)node.Tag;
 
-                if (bookmark.PageIndex <= page)
+                if (IsBookmarkPageValid(bookmark.PageIndex) && bookmark.PageIndex <= page)
                 {
                     // The last updated node is valid.
                     // However, if they are on the same page, select the node found first.
@@ -224,7 +224,8 @@ namespace PdfiumViewer
         /// <returns>Tuple containing the start page and end page of the current bookmark node.</returns>
         public void GetBookmarkPageRange(int page, out int startPage, out int endPage)
         {
-            if (_bookmarks.SelectedNode != null)
+            var bookmark = _bookmarks.SelectedNode?.Tag as PdfBookmark;
+            if (bookmark != null && IsBookmarkPageValid(bookmark.PageIndex))
             {
                 GetSelectedBookmarkPageRange(page, out startPage, out endPage);
             }
@@ -263,81 +264,67 @@ namespace PdfiumViewer
         }
 
 
+        // Without a selected local destination, use the top-level bookmarks that bound the page.
         private void GetUnselectedBookmarkPageRange(int page, out int startPage, out int endPage)
         {
-            // No node selected: return the top-level (first-level) bookmark range that contains 'page'.
             if (_document == null)
             {
                 startPage = -1;
                 endPage = -1;
                 return;
             }
-            else
-            {
-                startPage = 0;
-                endPage = _document.PageCount - 1;
-            }
 
-            TreeNode candidate = null;
-            int candidateStart = 0;
+            startPage = 0;
+            endPage = _document.PageCount - 1;
 
             // a. Before the range defined by the bookmarks
             // b. Gap within the range defined by the bookmarks
             // c. After the range defined by the bookmarks
 
-            // Find the last top-level bookmark whose PageIndex <= page
+            // Scan valid top-level bookmarks in tree order, updating the start while PageIndex <= page.
+            // End the range just before the first bookmark with PageIndex > page.
             foreach (TreeNode node in _bookmarks.Nodes)
             {
-                PdfBookmark bm = (PdfBookmark)node.Tag;
-                if (bm.PageIndex <= page)
+                int bookmarkPage = ((PdfBookmark)node.Tag).PageIndex;
+                if (!IsBookmarkPageValid(bookmarkPage))
                 {
-                    candidate = node;
-                    candidateStart = bm.PageIndex;
+                    continue;
                 }
-                else
+                if (bookmarkPage > page)
                 {
-                    endPage = bm.PageIndex-1;
-                    break;
+                    endPage = bookmarkPage - 1;
+                    return;
                 }
+                startPage = bookmarkPage;
             }
-
-            if (candidate != null)
-            {
-                // If there is a next node, it will be PageIndex -1, if not it will be the last page.
-                startPage = candidateStart;
-                if (candidate.NextNode != null)
-                {
-                    endPage = ((PdfBookmark)candidate.NextNode.Tag).PageIndex - 1;
-                }
-                else
-                {
-                    endPage = _document.PageCount - 1;
-                }
-            }
-
-            return;
         }
 
         /// <summary>
         /// Get the end node of the current bookmark node.
         /// When the end node at the same level cannot be found, recursively search for the parent node.
+        /// The outline can include headings and external links without a local page.
+        /// Continue the search until a bookmark provides a valid page boundary.
         /// </summary>
-        /// <param name="currentNode"></param>
-        /// <returns></returns>
+        /// <param name="currentNode">The bookmark node at the start of the comparison range.</param>
+        /// <returns>The boundary node, or <c>null</c> to use the document's last page.</returns>
         private TreeNode GetEndNode(TreeNode currentNode)
         {
-            if (currentNode.NextNode != null)
+            for (var node = currentNode; node != null; node = node.Parent)
             {
-                return currentNode.NextNode;
+                for (var next = node.NextNode; next != null; next = next.NextNode)
+                {
+                    if (IsBookmarkPageValid(((PdfBookmark)next.Tag).PageIndex))
+                    {
+                        return next;
+                    }
+                }
             }
-            else if (currentNode.Parent != null)
-            {
-                return GetEndNode(currentNode.Parent);
-            }
-            else
-            {
-                return null;
-            }
+            return null;
+        }
+
+        private bool IsBookmarkPageValid(int page)
+        {
+            return _document != null && page >= 0 && page < _document.PageCount;
         }
 
         /// <summary>
@@ -448,9 +435,15 @@ namespace PdfiumViewer
 
         private void _bookmarks_AfterSelect(object sender, TreeViewEventArgs e)
         {
-            if (preventPageRefresh == false)
+            if (preventPageRefresh)
             {
-                _renderer.Page = ((PdfBookmark)e.Node.Tag).PageIndex;
+                return;
+            }
+
+            var bookmark = e.Node?.Tag as PdfBookmark;
+            if (bookmark != null && IsBookmarkPageValid(bookmark.PageIndex))
+            {
+                _renderer.Page = bookmark.PageIndex;
             }
         }
 
