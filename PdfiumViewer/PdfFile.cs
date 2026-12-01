@@ -803,65 +803,93 @@ namespace PdfiumViewer
             PdfTextStyle textStyle = null;
 
             var pageData = GetPageData(_document, _form, pageNumber);
-            {
-                NativeMethods.FPDFText_GetFillColor(pageData.TextPage, index, out fillColor);
-                NativeMethods.FPDFText_GetStrokeColor(pageData.TextPage, index, out strokeColor);
 
-                // Get the character bounds
-                NativeMethods.FPDFText_GetCharBox(
-                    pageData.TextPage,
-                    index,
-                    out var charLeft,
-                    out var charRight,
-                    out var charBottom,
-                    out var charTop
-                );
+            NativeMethods.FPDFText_GetFillColor(pageData.TextPage, index, out fillColor);
+            NativeMethods.FPDFText_GetStrokeColor(pageData.TextPage, index, out strokeColor);
+            textStyle = new PdfTextStyle(pageNumber, index, fillColor, strokeColor);
 
-                RectangleF charBounds = new RectangleF(
-                    (float)Math.Min(charLeft, charRight),
-                    (float)Math.Min(charBottom, charTop),
-                    (float)Math.Abs(charRight - charLeft),
-                    (float)Math.Abs(charBottom - charTop)
-                );
-
-                // Get the character bounds
-                NativeMethods.FPDFText_GetLooseCharBox(
-                    pageData.TextPage,
-                    index,
-                    out var looseRect
-                );
-
-                RectangleF looseBounds = new RectangleF(
-                    (float)Math.Min(looseRect.left, looseRect.right),
-                    (float)Math.Min(looseRect.bottom, looseRect.top),
-                    (float)Math.Abs(looseRect.right - looseRect.left),
-                    (float)Math.Abs(looseRect.bottom - looseRect.top)
-                );
-
-                NativeMethods.FPDFText_GetCharOrigin(
-                    pageData.TextPage,
-                    index,
-                    out var x,
-                    out var y
-                );
-                float originY = (float)y;
-
-                textStyle = new PdfTextStyle(pageNumber, index, fillColor, strokeColor);
-
-                CheckAnnotBounds(pageData, charBounds, ref textStyle);
-                CheckPageObjBounds(pageData, looseBounds, originY, ref textStyle);
-            }
-
+            CheckAnnotBounds(pageData, index, textStyle);
+            CheckPageObjBounds(pageData, index, textStyle);
             return textStyle;
         }
 
-        private void CheckAnnotBounds(PageData pageData,
-                                        RectangleF charBounds,
-                                        ref PdfTextStyle textStyle)
+        private sealed class TextMarkup
         {
-            // Detect underline, strikethrough, and highlight annotations
-            int annotCount = NativeMethods.FPDFPage_GetAnnotCount(pageData.Page);
+            public FPDF_ANNOTATION_SUBTYPE Subtype;
+            public RectangleF[] Bounds;
+            public Color? Color;
+        }
 
+
+        /// <summary>
+        /// Applies text markup in annotation order if one of its areas contains the character's tight bounds.
+        /// Caches the page's markup on first use, even if the result is empty.
+        /// </summary>
+        /// <param name="pageData">The loaded page to inspect.</param>
+        /// <param name="index">The zero-based character index on the page.</param>
+        /// <param name="textStyle">The character style to update.</param>
+        private void CheckAnnotBounds(PageData pageData,
+                                        int index,
+                                        PdfTextStyle textStyle)
+        {
+            var markup = pageData.TextMarkup ?? (pageData.TextMarkup = ReadTextMarkup(pageData));
+            
+            // Only text markup requires tight character bounds.
+            if (markup.Length == 0)
+                return;
+
+            NativeMethods.FPDFText_GetCharBox(pageData.TextPage, index,
+                out var left, out var right, out var bottom, out var top);
+
+            RectangleF charBounds = new RectangleF(
+                (float)Math.Min(left, right),
+                (float)Math.Min(bottom, top),
+                (float)Math.Abs(right - left),
+                (float)Math.Abs(top - bottom));
+
+            foreach (var item in markup)
+            {
+                foreach (var bounds in item.Bounds)
+                {
+                    if (!bounds.Contains(charBounds))
+                        continue;
+
+                    switch (item.Subtype)
+                    {
+                        case FPDF_ANNOTATION_SUBTYPE.UNDERLINE:
+                            textStyle.IsUnderlined = true;
+                            break;
+                        case FPDF_ANNOTATION_SUBTYPE.SQUIGGLY:
+                            textStyle.IsSquiggly = true;
+                            break;
+                        case FPDF_ANNOTATION_SUBTYPE.STRIKEOUT:
+                            textStyle.IsStrikethrough = true;
+                            break;
+                        case FPDF_ANNOTATION_SUBTYPE.HIGHLIGHT:
+                            textStyle.IsHighlighted = true;
+                            break;
+                    }
+                    
+                    if (item.Color.HasValue)
+                    {
+                        textStyle.SetColor(item.Subtype, item.Color.Value);
+                    }
+                    
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads the page's text markup bounds and available colors in annotation order.
+        /// Closes all opened annotation handles, including those for skipped annotations.
+        /// </summary>
+        /// <param name="pageData">The loaded page whose annotations are read.</param>
+        /// <returns>Markup entries with bounds, or an empty array.</returns>
+        private TextMarkup[] ReadTextMarkup(PageData pageData)
+        {
+            var result = new List<TextMarkup>();
+            int annotCount = NativeMethods.FPDFPage_GetAnnotCount(pageData.Page);
             for (int i = 0; i < annotCount; i++)
             {
                 IntPtr annotHandle = NativeMethods.FPDFPage_GetAnnot(pageData.Page, i);
@@ -882,12 +910,9 @@ namespace PdfiumViewer
                     if (!isTargetSubtype)
                         continue;
 
-                    // Check attachment points if available
-                    int attachmentPointCount = (int)NativeMethods.FPDFAnnot_CountAttachmentPoints(annotHandle);
-                    if (attachmentPointCount <= 0)
-                        continue;
-
-                    for (int j = 0; j < attachmentPointCount; j++)
+                    var bounds = new List<RectangleF>();
+                    int points = (int)NativeMethods.FPDFAnnot_CountAttachmentPoints(annotHandle);
+                    for (int j = 0; j < points; j++)
                     {
                         if (!NativeMethods.FPDFAnnot_GetAttachmentPoints(annotHandle, (UIntPtr)j, out var quadPoints))
                             continue;
@@ -898,32 +923,16 @@ namespace PdfiumViewer
                             Math.Max(Math.Max(quadPoints.x1, quadPoints.x2), Math.Max(quadPoints.x3, quadPoints.x4)) - Math.Min(Math.Min(quadPoints.x1, quadPoints.x2), Math.Min(quadPoints.x3, quadPoints.x4)),
                             Math.Max(Math.Max(quadPoints.y1, quadPoints.y2), Math.Max(quadPoints.y3, quadPoints.y4)) - Math.Min(Math.Min(quadPoints.y1, quadPoints.y2), Math.Min(quadPoints.y3, quadPoints.y4))
                         );
-
-                        // Check if the character bounds are contained within the annotation bounds.
-                        if (!annotBounds.Contains(charBounds))
-                            continue;
-
-                        if (subtype == NativeMethods.FPDF_ANNOTATION_SUBTYPE.UNDERLINE)
+                        bounds.Add(annotBounds);
+                    }
+                    if (bounds.Count != 0)
+                    {
+                        result.Add(new TextMarkup
                         {
-                            textStyle.IsUnderlined = true;
-                        }
-                        else if (subtype == NativeMethods.FPDF_ANNOTATION_SUBTYPE.SQUIGGLY)
-                        {
-                            textStyle.IsSquiggly = true;
-                        }
-                        else if (subtype == NativeMethods.FPDF_ANNOTATION_SUBTYPE.STRIKEOUT)
-                        {
-                            textStyle.IsStrikethrough = true;
-                        }
-                        else if (subtype == NativeMethods.FPDF_ANNOTATION_SUBTYPE.HIGHLIGHT)
-                        {
-                            textStyle.IsHighlighted = true;
-                        }
-
-                        // Retrieve the color not only for HIGHLIGHT but for any matched text‑markup annotation.
-                        // For annotations with an appearance stream, FPDFAnnot_GetColor() may fail,
-                        // so fall back to the stroke/fill color of the annotation’s page objects.
-                        TryGetAnnotationColorWithFallback(annotHandle, subtype, ref textStyle);
+                            Subtype = subtype,
+                            Bounds = bounds.ToArray(),
+                            Color = GetAnnotationColorWithFallback(annotHandle, subtype)
+                        });
                     }
                 }
                 finally
@@ -931,16 +940,25 @@ namespace PdfiumViewer
                     NativeMethods.FPDFPage_CloseAnnot(annotHandle);
                 }
             }
+            return result.ToArray();
         }
 
-        private bool TryGetAnnotationColorWithFallback(IntPtr annotHandle,
-                                                       FPDF_ANNOTATION_SUBTYPE subtype,
-                                                       ref PdfTextStyle textStyle)
+        /// <summary>
+        /// Gets the annotation color, using appearance objects if FPDFAnnot_GetColor fails.
+        /// For highlights, fill color is preferred over stroke color.
+        /// For other text-markup annotations, only stroke color is considered.
+        /// Returns null if no color can be resolved.
+        /// </summary>
+        /// <param name="annotHandle">The annotation handle.</param>
+        /// <param name="subtype">The annotation subtype used for fallback color selection.</param>
+        /// <returns>The resolved annotation color, or null if unavailable.</returns>
+        private Color? GetAnnotationColorWithFallback(IntPtr annotHandle,
+                                                       FPDF_ANNOTATION_SUBTYPE subtype)
         {
             uint r, g, b, a;
 
             if (annotHandle == IntPtr.Zero)
-                return false;
+                return null;
 
             // First, try to retrieve the annotation color from the annotation dictionary.
             if (NativeMethods.FPDFAnnot_GetColor(
@@ -949,8 +967,7 @@ namespace PdfiumViewer
                     out r, out g, out b, out a))
             {
                 var color = Color.FromArgb((int)a, (int)r, (int)g, (int)b);
-                textStyle.SetColor(subtype, color);
-                return true;
+                return color;
             }
 
             // If the annotation has an appearance stream defined, the above call may fail.
@@ -980,59 +997,81 @@ namespace PdfiumViewer
                 {
                     if (colorFill != Color.Empty)
                     {
-                        textStyle.SetColor(subtype, colorFill);
-                        return true;
+                        return colorFill;
                     }
                     if (colorStroke != Color.Empty)
                     {
-                        textStyle.SetColor(subtype, colorStroke);
-                        return true;
+                        return colorStroke;
                     }
                 }
                 else
                 {
                     if (colorStroke != Color.Empty)
                     {
-                        textStyle.SetColor(subtype, colorStroke);
-                        return true;
+                        return colorStroke;
                     }
                 }
             }
 
-            return false;
+            return null;
         }
 
-        private void CheckPageObjBounds(PageData pageData,
-                                        RectangleF charBounds,
-                                        float originY,
-                                        ref PdfTextStyle textStyle)
+        /// <summary>
+        /// Applies decorations detected in cached paths that overlap the character's loose bounds.
+        /// Reads the Y coordinate of the character's origin on the first overlap.
+        /// </summary>
+        /// <param name="pageData">The loaded page to inspect.</param>
+        /// <param name="index">The zero-based character index on the page.</param>
+        /// <param name="textStyle">The character style to update.</param>
+        private void CheckPageObjBounds(PageData pageData, int index, PdfTextStyle textStyle)
         {
-            int pageNumber = pageData.PageNumber;
             List<IntPtr> pathObjects = GetCachedPathObjects(pageData);
+
+            if (pathObjects.Count == 0)
+                return;
+
+            NativeMethods.FPDFText_GetLooseCharBox(pageData.TextPage, index, out var rect);
+            RectangleF charBounds = new RectangleF(
+                (float)Math.Min(rect.left, rect.right),
+                (float)Math.Min(rect.bottom, rect.top),
+                (float)Math.Abs(rect.right - rect.left),
+                (float)Math.Abs(rect.top - rect.bottom));
+
+            float? originY = null;
 
             foreach (IntPtr obj in pathObjects)
             {
-                if (!TryGetObjBounds(obj, out RectangleF objBounds))
+                if (!TryGetObjBounds(obj, out RectangleF objBounds) ||
+                    !charBounds.IntersectsWith(objBounds))
                     continue;
 
-                // Fast intersection test first.
-                if (!charBounds.IntersectsWith(objBounds))
-                    continue;
+                // The baseline is needed only after a candidate overlaps the character.
+                if (!originY.HasValue)
+                {
+                    NativeMethods.FPDFText_GetCharOrigin(pageData.TextPage, index, out _, out var y);
+                    originY = (float)y;
+                }
 
                 // Classification (heuristics).
-                ClassifyPathAgainstCharBounds(obj, objBounds, charBounds, originY,
+                ClassifyPathAgainstCharBounds(obj, objBounds, charBounds, originY.Value,
                                               ref textStyle);
             }
         }
 
+        /// <summary>
+        /// Gets or builds the page's list of paths that may represent text decorations.
+        /// Filters by bounds and aspect ratio, then caches the list for reuse across characters.
+        /// </summary>
+        /// <param name="pageData">The loaded page to inspect.</param>
+        /// <returns>Candidate path handles in page object order, or an empty list.</returns>
         private List<IntPtr> GetCachedPathObjects(PageData pageData)
         {
             int pageNumber = pageData.PageNumber;
 
             // Check if the requested page exists in the cache
-            if (_pathObjectCache.ContainsKey(pageNumber))
+            if (_pathObjectCache.TryGetValue(pageNumber, out var cachedPaths))
             {
-                return _pathObjectCache[pageNumber];
+                return cachedPaths;
             }
 
             // If the cache already contains MaxCachedPages pages, remove the oldest entry
@@ -1055,11 +1094,23 @@ namespace PdfiumViewer
                 if (NativeMethods.FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ.PATH)
                     continue;
 
+                // Apply the classifier's horizontal aspect threshold once per
+                // path. Very thin paths retain the original infinite aspect.
+                if (!TryGetObjBounds(obj, out RectangleF bounds))
+                    continue;
+
+                float horizontalMinAspect = 2.0f;            // Horizontal aspect ratio (width/height).
+                float pathAspect = (bounds.Height <= 0.0001f)
+                    ? float.PositiveInfinity : bounds.Width / bounds.Height;
+
+                if (!(pathAspect >= horizontalMinAspect))
+                    continue;
+
                 pathObjects.Add(obj);
             }
 
             _pathObjectCache[pageNumber] = pathObjects;
-            _cachePageOrder.Enqueue(pageNumber);		  // Record the insertion order
+            _cachePageOrder.Enqueue(pageNumber);          // Record the insertion order
             return pathObjects;
         }
 
@@ -1080,6 +1131,15 @@ namespace PdfiumViewer
             return (w > 0 && h > 0);
         }
 
+        /// <summary>
+        /// Identifies a text decoration from the geometry of an overlapping path.
+        /// Records the first detected decoration and any available color in the character style.
+        /// </summary>
+        /// <param name="pathObj">The handle of the path object.</param>
+        /// <param name="pathBounds">The path bounds in PDF page coordinates.</param>
+        /// <param name="charBounds">The character's loose bounds in PDF page coordinates.</param>
+        /// <param name="originY">The Y coordinate of the character origin on the PDF page.</param>
+        /// <param name="textStyle">The character style to update.</param>
         private static void ClassifyPathAgainstCharBounds(IntPtr pathObj,
                                                          RectangleF pathBounds,
                                                          RectangleF charBounds,
@@ -1092,7 +1152,7 @@ namespace PdfiumViewer
             float thinLineMax = Math.Max(0.6f, charH * 0.1f);       // Max line thickness (for underline/strikethrough).
             float squigglyMax = Math.Max(1.0f, charH * 0.175f);     // Max line thickness (for squiggly underline).
             float highlightMin = Math.Max(1.2f, charH * 0.5f);      // If thick enough, suspect highlight-like fill.
-            float horizontalMinAspect = 2.0f;                       // Horizontal aspect ratio (width/height).
+            //float horizontalMinAspect = 2.0f;                       // Horizontal aspect ratio (width/height).
             float charMidY = charBounds.Top + charH * 0.5f;
             float pathMidY = pathBounds.Top + pathH * 0.5f;
             float underlineMaxY = (charMidY + originY) / 2;
@@ -1103,8 +1163,10 @@ namespace PdfiumViewer
             bool pathStraightLine = IsStraightLine(pathObj);
 
             // PDF coordinates start at the bottom-left of the page, so Top is below the text and Bottom is above it.
-            if (pathAspect >= horizontalMinAspect)
-            {
+
+            // Horizontal path filtering is now handled in GetCachedPathObjects().
+            //if (pathAspect >= horizontalMinAspect)
+            //{
                 // 1) Underline.
                 if (pathRatio > 0.45f)
                 {
@@ -1129,7 +1191,6 @@ namespace PdfiumViewer
                         textStyle.IsStrikethrough = true;
                         return;
                     }
-
                 }
                 else
                 {
@@ -1159,7 +1220,7 @@ namespace PdfiumViewer
                         return;
                     }
                 }
-            }
+            //}    Horizontal path filtering
 
         }
 
@@ -1300,6 +1361,8 @@ namespace PdfiumViewer
             private bool _disposed;
 
             public IntPtr Page { get; private set; }
+
+            public TextMarkup[] TextMarkup { get; set; }
 
             public IntPtr TextPage { get; private set; }
 
