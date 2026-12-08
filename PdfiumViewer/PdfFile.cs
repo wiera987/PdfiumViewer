@@ -17,6 +17,8 @@ namespace PdfiumViewer
         private static readonly Encoding FPDFEncoding = new UnicodeEncoding(false, false, false);
         private static readonly Encoding UriEncoding = new UTF8Encoding(false, true);
         private const int MaxLinkUriBytes = 1024;
+        private const int MaxBookmarkDepth = 128;
+        private const int MaxBookmarkCount = 100000;
         private const int MaxCachedPages = 6;
 
         private IntPtr _document;
@@ -24,27 +26,39 @@ namespace PdfiumViewer
         private bool _disposed;
         private NativeMethods.FPDF_FORMFILLINFO _formCallbacks;
         private GCHandle _formCallbacksHandle;
+        private readonly PdfAutoActions _automaticActions;
         private readonly int _id;
         private Stream _stream;
         private List<PageData> _pageData = null;
         private Dictionary<int, List<IntPtr>> _pathObjectCache = new Dictionary<int, List<IntPtr>>();  // Cache (up to MaxCachedPages)
         private Queue<int> _cachePageOrder = new Queue<int>();  // Track the insertion order of the cache
 
-        public PdfFile(Stream stream, string password)
+        public PdfFile(Stream stream, string password, PdfAutoActions automaticActions)
         {
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
 
             PdfLibrary.EnsureLoaded();
 
+            _automaticActions = automaticActions;
             _stream = stream;
             _id = StreamManager.Register(stream);
 
-            var document = NativeMethods.FPDF_LoadCustomDocument(stream, password, _id);
-            if (document == IntPtr.Zero)
-                throw new PdfException((PdfError)NativeMethods.FPDF_GetLastError());
+            try
+            {
+                var document = NativeMethods.FPDF_LoadCustomDocument(stream, password, _id);
+                if (document == IntPtr.Zero)
+                {
+                    throw new PdfException((PdfError)NativeMethods.FPDF_GetLastError());
+                }
 
-            LoadDocument(document);
+                LoadDocument(document);
+            }
+            catch
+            {
+                DisposeAfterLoadFailure();
+                throw;
+            }
         }
 
         public PdfBookmarkCollection Bookmarks { get; private set; }
@@ -202,6 +216,7 @@ namespace PdfiumViewer
 
             NativeMethods.FPDF_GetDocPermissions(_document);
 
+            // Initialize form rendering for either automatic action setting.
             _formCallbacks = new NativeMethods.FPDF_FORMFILLINFO();
             _formCallbacksHandle = GCHandle.Alloc(_formCallbacks, GCHandleType.Pinned);
 
@@ -220,25 +235,47 @@ namespace PdfiumViewer
             NativeMethods.FPDF_SetFormFieldHighlightColor(_form, 0, 0xFFE4DD);
             NativeMethods.FPDF_SetFormFieldHighlightAlpha(_form, 100);
 
-            NativeMethods.FORM_DoDocumentJSAction(_form);
-            NativeMethods.FORM_DoDocumentOpenAction(_form);
+            if (_form != IntPtr.Zero && _automaticActions == PdfAutoActions.Enabled)
+            {
+                NativeMethods.FORM_DoDocumentJSAction(_form);
+                NativeMethods.FORM_DoDocumentOpenAction(_form);
+            }
 
             Bookmarks = new PdfBookmarkCollection();
 
-            LoadBookmarks(Bookmarks, NativeMethods.FPDF_BookmarkGetFirstChild(document, IntPtr.Zero),
-                NativeMethods.FPDF_GetPageCount(document));
+            IntPtr firstBookmark = NativeMethods.FPDF_BookmarkGetFirstChild(document, IntPtr.Zero);
+            int pageCount = NativeMethods.FPDF_GetPageCount(document);
+            var visited = new Dictionary<IntPtr, bool>();
+            LoadBookmarks(Bookmarks, firstBookmark, pageCount, visited, 0);
         }
 
-        private void LoadBookmarks(PdfBookmarkCollection bookmarks, IntPtr bookmark, int pageCount)
+        /// <summary>
+        /// Reads the outline within the traversal limits and stops at repeated bookmark handles.
+        /// </summary>
+        private void LoadBookmarks(PdfBookmarkCollection bookmarks, IntPtr bookmark, int pageCount,
+            Dictionary<IntPtr, bool> visited, int depth)
         {
+            if (depth >= MaxBookmarkDepth)
+            {
+                return;
+            }
+
             while (bookmark != IntPtr.Zero)
             {
-                bookmarks.Add(LoadBookmark(bookmark, pageCount));
+                if (visited.Count >= MaxBookmarkCount || visited.ContainsKey(bookmark))
+                {
+                    break;
+                }
+
+                visited.Add(bookmark, true);
+                PdfBookmark entry = LoadBookmark(bookmark, pageCount, visited, depth);
+                bookmarks.Add(entry);
                 bookmark = NativeMethods.FPDF_BookmarkGetNextSibling(_document, bookmark);
             }
         }
 
-        private PdfBookmark LoadBookmark(IntPtr bookmark, int pageCount)
+        private PdfBookmark LoadBookmark(
+            IntPtr bookmark, int pageCount, Dictionary<IntPtr, bool> visited, int depth)
         {
             var result = new PdfBookmark
             {
@@ -246,7 +283,8 @@ namespace PdfiumViewer
                 PageIndex = GetBookmarkPageIndex(bookmark, pageCount)
             };
 
-            LoadBookmarks(result.Children, NativeMethods.FPDF_BookmarkGetFirstChild(_document, bookmark), pageCount);
+            IntPtr firstChild = NativeMethods.FPDF_BookmarkGetFirstChild(_document, bookmark);
+            LoadBookmarks(result.Children, firstChild, pageCount, visited, depth + 1);
             return result;
         }
 
@@ -1299,7 +1337,8 @@ namespace PdfiumViewer
         {
             if (_pageData[pageNumber] == null)
             {
-                _pageData[pageNumber] = new PageData(document, form, pageNumber);
+                var pageData = new PageData(document, form, pageNumber, _automaticActions);
+                _pageData[pageNumber] = pageData;
             }
 
             return _pageData[pageNumber];
@@ -1308,22 +1347,45 @@ namespace PdfiumViewer
 
         public void Dispose()
         {
-            Dispose(true);
+            Stream stream = _stream;
+            try
+            {
+                CloseDocument(_automaticActions);
+            }
+            finally
+            {
+                stream?.Dispose();
+            }
 
             GC.SuppressFinalize(this);
         }
 
-        protected virtual void Dispose(bool disposing)
+        /// <summary>
+        /// Releases resources from a failed load and leaves the input available to the caller.
+        /// </summary>
+        internal void DisposeAfterLoadFailure()
         {
-            if (!_disposed)
-            {
-                StreamManager.Unregister(_id);
+            CloseDocument(PdfAutoActions.Disabled);
+        }
 
-                foreach( var pageData in _pageData)
+        /// <summary>
+        /// Releases PDFium resources and the stream registration.
+        /// </summary>
+        /// <param name="closeActions">The automatic actions allowed during document close.</param>
+        private void CloseDocument(PdfAutoActions closeActions)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            try
+            {
+                if (_pageData != null)
                 {
-                    if (pageData != null)
+                    foreach( var pageData in _pageData)
                     {
-                        pageData.Dispose();
+                        pageData?.Dispose();
                     }
                 }
 
@@ -1331,7 +1393,11 @@ namespace PdfiumViewer
 
                 if (_form != IntPtr.Zero)
                 {
-                    NativeMethods.FORM_DoDocumentAAction(_form, NativeMethods.FPDFDOC_AACTION.WC);
+                    if (closeActions == PdfAutoActions.Enabled)
+                    {
+                        NativeMethods.FORM_DoDocumentAAction(_form, NativeMethods.FPDFDOC_AACTION.WC);
+                    }
+
                     NativeMethods.FPDFDOC_ExitFormFillEnvironment(_form);
                     _form = IntPtr.Zero;
                 }
@@ -1344,20 +1410,19 @@ namespace PdfiumViewer
 
                 if (_formCallbacksHandle.IsAllocated)
                     _formCallbacksHandle.Free();
-
-                if (_stream != null)
-                {
-                    _stream.Dispose();
-                    _stream = null;
-                }
-
+            }
+            finally
+            {
+                StreamManager.Unregister(_id);
                 _disposed = true;
+                _stream = null;
             }
         }
 
         private class PageData : IDisposable
         {
             private readonly IntPtr _form;
+            private readonly PdfAutoActions _automaticActions;
             private bool _disposed;
 
             public IntPtr Page { get; private set; }
@@ -1372,17 +1437,22 @@ namespace PdfiumViewer
 
             public int PageNumber { get; private set; }
 
-            public PageData(IntPtr document, IntPtr form, int pageNumber)
+            public PageData(
+                IntPtr document, IntPtr form, int pageNumber, PdfAutoActions automaticActions)
             {
                 _form = form;
+                _automaticActions = automaticActions;
                 PageNumber = pageNumber;
 
                 Page = NativeMethods.FPDF_LoadPage(document, pageNumber);
                 TextPage = NativeMethods.FPDFText_LoadPage(Page);
-                if (_form != null)
+                if (_form != IntPtr.Zero)
                 {
                     NativeMethods.FORM_OnAfterLoadPage(Page, form);
-                    NativeMethods.FORM_DoPageAAction(Page, form, NativeMethods.FPDFPAGE_AACTION.OPEN);
+                    if (_automaticActions == PdfAutoActions.Enabled)
+                    {
+                        NativeMethods.FORM_DoPageAAction(Page, form, NativeMethods.FPDFPAGE_AACTION.OPEN);
+                    }
                 }
                 Width = NativeMethods.FPDF_GetPageWidth(Page);
                 Height = NativeMethods.FPDF_GetPageHeight(Page);
@@ -1392,9 +1462,13 @@ namespace PdfiumViewer
             {
                 if (!_disposed)
                 {
-                    if (_form != null)
+                    if (_form != IntPtr.Zero)
                     {
-                        NativeMethods.FORM_DoPageAAction(Page, _form, NativeMethods.FPDFPAGE_AACTION.CLOSE);
+                        if (_automaticActions == PdfAutoActions.Enabled)
+                        {
+                            NativeMethods.FORM_DoPageAAction(Page, _form, NativeMethods.FPDFPAGE_AACTION.CLOSE);
+                        }
+
                         NativeMethods.FORM_OnBeforeClosePage(Page, _form);
                     }
                     NativeMethods.FPDFText_ClosePage(TextPage);

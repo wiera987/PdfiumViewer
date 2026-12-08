@@ -13,33 +13,108 @@ namespace PdfiumViewer
 {
     internal static partial class NativeMethods
     {
-        static NativeMethods()
-        {
-            // First try the custom resolving mechanism.
+        private const string PdfiumLibraryName = "pdfium.dll";
+        private const uint LoadLibrarySearchDllLoadDir = 0x00000100;
+        private const uint LoadLibrarySearchSystem32 = 0x00000800;
 
+        /// <summary>
+        /// Loads PDFium from a configured or installed location before calling any PDFium imports.
+        /// </summary>
+        internal static void LoadPdfium()
+        {
+            var domain = AppDomain.CurrentDomain;
+            string applicationDirectory = domain.BaseDirectory;
             string fileName = PdfiumResolver.GetPdfiumFileName();
-            if (fileName != null && File.Exists(fileName) && LoadLibrary(fileName) != IntPtr.Zero)
+            if (!string.IsNullOrEmpty(fileName) &&
+                fileName.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+            {
+                string configuredPath = Path.Combine(applicationDirectory, fileName);
+                if (TryLoadPdfiumFile(configuredPath))
+                {
+                    return;
+                }
+            }
+
+            string privatePath = domain.RelativeSearchPath;
+            if (!string.IsNullOrEmpty(privatePath))
+            {
+                string[] directories = privatePath.Split(Path.PathSeparator);
+                foreach (string directory in directories)
+                {
+                    if (directory.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    string configuredDirectory = Path.Combine(applicationDirectory, directory);
+                    if (TryLoadPdfiumFromDirectory(configuredDirectory))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            string viewerPath = typeof(NativeMethods).Assembly.Location;
+            string viewerDirectory = Path.GetDirectoryName(viewerPath);
+            if (TryLoadPdfiumFromDirectory(viewerDirectory))
+            {
                 return;
+            }
 
-            // Load the platform dependent Pdfium.dll if it exists.
+            if (TryLoadPdfiumFromDirectory(applicationDirectory))
+            {
+                return;
+            }
 
-            if (!TryLoadNativeLibrary(AppDomain.CurrentDomain.RelativeSearchPath))
-                TryLoadNativeLibrary(Path.GetDirectoryName(typeof(NativeMethods).Assembly.Location));
+            throw new DllNotFoundException(
+                "Could not load pdfium.dll from the configured or application directories.");
         }
 
-        private static bool TryLoadNativeLibrary(string path)
+        /// <summary>
+        /// Looks for the installed architecture-specific or flat DLL layout.
+        /// </summary>
+        private static bool TryLoadPdfiumFromDirectory(string directory)
         {
-            if (path == null)
+            if (string.IsNullOrEmpty(directory))
+            {
                 return false;
+            }
 
-            path = Path.Combine(path, IntPtr.Size == 4 ? "x86" : "x64");
-            path = Path.Combine(path, "Pdfium.dll");
+            string platform = IntPtr.Size == 4 ? "x86" : "x64";
+            string platformDirectory = Path.Combine(directory, platform);
+            string platformPath = Path.Combine(platformDirectory, PdfiumLibraryName);
+            if (TryLoadPdfiumFile(platformPath))
+            {
+                return true;
+            }
 
-            return File.Exists(path) && LoadLibrary(path) != IntPtr.Zero;
+            string path = Path.Combine(directory, PdfiumLibraryName);
+            return TryLoadPdfiumFile(path);
         }
 
-        [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Auto)]
-        private static extern IntPtr LoadLibrary([MarshalAs(UnmanagedType.LPTStr)] string lpFileName);
+        /// <summary>
+        /// Loads a PDFium DLL and restricts its dependency search to its directory and System32.
+        /// </summary>
+        private static bool TryLoadPdfiumFile(string path)
+        {
+            string fileName = Path.GetFileName(path);
+            if (!string.Equals(fileName, PdfiumLibraryName, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            uint searchFlags = LoadLibrarySearchDllLoadDir | LoadLibrarySearchSystem32;
+            IntPtr library = LoadLibraryExW(Path.GetFullPath(path), IntPtr.Zero, searchFlags);
+            return library != IntPtr.Zero;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern IntPtr LoadLibraryExW(string fileName, IntPtr file, uint flags);
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
         public static extern MemoryMappedHandle CreateFileMapping(SafeHandle hFile, IntPtr lpFileMappingAttributes, FileMapProtection flProtect, uint dwMaximumSizeHigh, uint dwMaximumSizeLow, [MarshalAs(UnmanagedType.LPTStr)] string lpName);

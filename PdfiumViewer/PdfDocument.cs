@@ -51,7 +51,7 @@ namespace PdfiumViewer
             if (path == null)
                 throw new ArgumentNullException(nameof(path));
 
-            return Load(File.OpenRead(path), password);
+            return Load(null, File.OpenRead(path), password, PdfAutoActions.Enabled);
         }
 
         /// <summary>
@@ -61,30 +61,56 @@ namespace PdfiumViewer
         /// <param name="path">Path to the PDF document.</param>
         public static PdfDocument Load(IWin32Window owner, string path)
         {
+            return Load(owner, path, PdfAutoActions.Enabled);
+        }
+
+        /// <summary>
+        /// Opens a PDF file with the requested automatic action behavior.
+        /// </summary>
+        /// <param name="owner">Window that owns the password prompt.</param>
+        /// <param name="path">Path to the PDF document.</param>
+        /// <param name="automaticActions">The automatic actions allowed for this document.</param>
+        /// <returns>The loaded document.</returns>
+        public static PdfDocument Load(IWin32Window owner, string path, PdfAutoActions automaticActions)
+        {
             if (owner == null)
                 throw new ArgumentNullException(nameof(owner));
             if (path == null)
                 throw new ArgumentNullException(nameof(path));
 
-            return Load(owner, File.OpenRead(path), null);
+            return Load(owner, File.OpenRead(path), null, automaticActions);
         }
 
         /// <summary>
-        /// Initializes a new instance of the PdfDocument class with the provided path.
+        /// Initializes a new instance of the PdfDocument class with the provided stream.
         /// </summary>
         /// <param name="owner">Window to show any UI for.</param>
         /// <param name="stream">Stream for the PDF document.</param>
         public static PdfDocument Load(IWin32Window owner, Stream stream)
+        {
+            return Load(owner, stream, PdfAutoActions.Enabled);
+        }
+
+        /// <summary>
+        /// Opens a PDF stream with the requested automatic action behavior.
+        /// </summary>
+        /// <param name="owner">Window that owns the password prompt.</param>
+        /// <param name="stream">Stream for the PDF document.</param>
+        /// <param name="automaticActions">The automatic actions allowed for this document.</param>
+        /// <returns>The loaded document.</returns>
+        public static PdfDocument Load(
+            IWin32Window owner, Stream stream, PdfAutoActions automaticActions)
         {
             if (owner == null)
                 throw new ArgumentNullException(nameof(owner));
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
 
-            return Load(owner, stream, null);
+            return Load(owner, stream, null, automaticActions);
         }
 
-        private static PdfDocument Load(IWin32Window owner, Stream stream, string password)
+        private static PdfDocument Load(
+            IWin32Window owner, Stream stream, string password, PdfAutoActions automaticActions)
         {
             try
             {
@@ -92,7 +118,7 @@ namespace PdfiumViewer
                 {
                     try
                     {
-                        return new PdfDocument(stream, password);
+                        return new PdfDocument(stream, password, automaticActions);
                     }
                     catch (PdfException ex)
                     {
@@ -138,7 +164,7 @@ namespace PdfiumViewer
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
 
-            return new PdfDocument(stream, password);
+            return new PdfDocument(stream, password, PdfAutoActions.Enabled);
         }
 
         /// <summary>
@@ -162,15 +188,22 @@ namespace PdfiumViewer
         /// </summary>
         public IList<SizeF> PageSizes { get; private set; }
 
-        private PdfDocument(Stream stream, string password)
+        private PdfDocument(Stream stream, string password, PdfAutoActions automaticActions)
         {
-            _file = new PdfFile(stream, password);
+            _file = new PdfFile(stream, password, automaticActions);
+            try
+            {
+                _pageSizes = _file.GetPDFDocInfo();
+                if (_pageSizes == null)
+                    throw new Win32Exception();
 
-            _pageSizes = _file.GetPDFDocInfo();
-            if (_pageSizes == null)
-                throw new Win32Exception();
-
-            PageSizes = new ReadOnlyCollection<SizeF>(_pageSizes);
+                PageSizes = new ReadOnlyCollection<SizeF>(_pageSizes);
+            }
+            catch
+            {
+                _file.DisposeAfterLoadFailure();
+                throw;
+            }
         }
 
         /// <summary>

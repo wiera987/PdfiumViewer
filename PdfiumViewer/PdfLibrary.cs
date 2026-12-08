@@ -15,11 +15,14 @@ namespace PdfiumViewer
             lock (_syncRoot)
             {
                 if (_library == null)
+                {
+                    NativeMethods.LoadPdfium();
                     _library = new PdfLibrary();
+                }
             }
         }
 
-        private bool _disposed;
+        private bool _initialized;
 
         private PdfLibrary()
         {
@@ -27,8 +30,12 @@ namespace PdfiumViewer
             {
                 NativeMethods.FPDF_InitEmbeddedLibraries();
             }
-            catch { }
+            catch (EntryPointNotFoundException)
+            {
+            }
+
             NativeMethods.FPDF_InitLibrary();
+            _initialized = true;
         }
 
         ~PdfLibrary()
@@ -45,11 +52,10 @@ namespace PdfiumViewer
 
         private void Dispose(bool disposing)
         {
-            if (!_disposed)
+            if (_initialized)
             {
                 NativeMethods.FPDF_DestroyLibrary();
-
-                _disposed = true;
+                _initialized = false;
             }
         }
     }
