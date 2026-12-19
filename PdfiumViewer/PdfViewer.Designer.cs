@@ -40,6 +40,7 @@ namespace PdfiumViewer
             this._zoomInButton = new System.Windows.Forms.ToolStripButton();
             this._zoomOutButton = new System.Windows.Forms.ToolStripButton();
             this._container = new System.Windows.Forms.SplitContainer();
+            this._bookmarks = new PdfiumViewer.NativeTreeView();
             this.toolStripBookmark = new System.Windows.Forms.ToolStrip();
             this.toolStripButtonExpand = new System.Windows.Forms.ToolStripButton();
             this.toolStripSplitButtonCollapse = new System.Windows.Forms.ToolStripSplitButton();
@@ -47,7 +48,6 @@ namespace PdfiumViewer
             this.collapseAllToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripButtonExpandCurrent = new System.Windows.Forms.ToolStripButton();
             this.toolStripButtonClose = new System.Windows.Forms.ToolStripButton();
-            this._bookmarks = new PdfiumViewer.NativeTreeView();
             this._renderer = new PdfiumViewer.PdfRenderer();
             this._toolStrip.SuspendLayout();
             this._container.Panel1.SuspendLayout();
@@ -113,16 +113,29 @@ namespace PdfiumViewer
             // 
             // _container.Panel1
             // 
-            this._container.Panel1.Controls.Add(this.toolStripBookmark);
             this._container.Panel1.Controls.Add(this._bookmarks);
+            this._container.Panel1.Controls.Add(this.toolStripBookmark);
             // 
             // _container.Panel2
             // 
             this._container.Panel2.Controls.Add(this._renderer);
             this._container.TabStop = false;
             // 
+            // _bookmarks
+            // 
+            resources.ApplyResources(this._bookmarks, "_bookmarks");
+            this._bookmarks.FullRowSelect = true;
+            this._bookmarks.Name = "_bookmarks";
+            this._bookmarks.ShowLines = false;
+            this._bookmarks.BeforeCollapse += new System.Windows.Forms.TreeViewCancelEventHandler(this._bookmarks_BeforeCollapse);
+            this._bookmarks.AfterCollapse += new System.Windows.Forms.TreeViewEventHandler(this._bookmarks_AfterCollapse);
+            this._bookmarks.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(this._bookmarks_BeforeExpand);
+            this._bookmarks.AfterExpand += new System.Windows.Forms.TreeViewEventHandler(this._bookmarks_AfterExpand);
+            this._bookmarks.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this._bookmarks_AfterSelect);
+            // 
             // toolStripBookmark
             // 
+            this.toolStripBookmark.ImageScalingSize = new System.Drawing.Size(20, 20);
             this.toolStripBookmark.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.toolStripButtonExpand,
             this.toolStripSplitButtonCollapse,
@@ -174,18 +187,6 @@ namespace PdfiumViewer
             resources.ApplyResources(this.toolStripButtonClose, "toolStripButtonClose");
             this.toolStripButtonClose.Name = "toolStripButtonClose";
             this.toolStripButtonClose.Click += new System.EventHandler(this.toolStripButtonClose_Click);
-            // 
-            // _bookmarks
-            // 
-            resources.ApplyResources(this._bookmarks, "_bookmarks");
-            this._bookmarks.FullRowSelect = true;
-            this._bookmarks.Name = "_bookmarks";
-            this._bookmarks.ShowLines = false;
-            this._bookmarks.BeforeCollapse += new System.Windows.Forms.TreeViewCancelEventHandler(this._bookmarks_BeforeCollapse);
-            this._bookmarks.AfterCollapse += new System.Windows.Forms.TreeViewEventHandler(this._bookmarks_AfterCollapse);
-            this._bookmarks.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(this._bookmarks_BeforeExpand);
-            this._bookmarks.AfterExpand += new System.Windows.Forms.TreeViewEventHandler(this._bookmarks_AfterExpand);
-            this._bookmarks.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this._bookmarks_AfterSelect);
             // 
             // _renderer
             // 

@@ -189,26 +189,51 @@
   <data name="_container.Location" type="System.Drawing.Point, System.Drawing">
     <value>0, 25</value>
   </data>
+  <data name="_bookmarks.Dock" type="System.Windows.Forms.DockStyle, System.Windows.Forms">
+    <value>Fill</value>
+  </data>
+  <data name="_bookmarks.Location" type="System.Drawing.Point, System.Drawing">
+    <value>0, 27</value>
+  </data>
+  <data name="_bookmarks.Size" type="System.Drawing.Size, System.Drawing">
+    <value>200, 352</value>
+  </data>
+  <data name="_bookmarks.TabIndex" type="System.Int32, mscorlib">
+    <value>0</value>
+  </data>
+  <data name="&gt;&gt;_bookmarks.Name" xml:space="preserve">
+    <value>_bookmarks</value>
+  </data>
+  <data name="&gt;&gt;_bookmarks.Type" xml:space="preserve">
+    <value>PdfiumViewer.NativeTreeView, PdfiumViewer, Version=2.13.0.0, Culture=neutral, PublicKeyToken=null</value>
+  </data>
+  <data name="&gt;&gt;_bookmarks.Parent" xml:space="preserve">
+    <value>_container.Panel1</value>
+  </data>
+  <data name="&gt;&gt;_bookmarks.ZOrder" xml:space="preserve">
+    <value>0</value>
+  </data>
   <metadata name="toolStripBookmark.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>121, 17</value>
   </metadata>
   <data name="toolStripButtonExpand.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
-        iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAFJSURBVEhLYxg+gEPRI5pNyTOfgSGUGSISygzig8QhfAoB
-        p4r3fxBmU/Y6AuJzKHvOh4kxyLlLAoUYOZS9wtiVPRvwYiWvdJB+DMCu5HEeZiCHiud+GJtd2esUA4M9
-        C9DCOJgYIcyh6BkFNRYJyLpIASV+oyhU8rjGIOMmBJJmU/YMQJbDh7FbAATM8l6O7Moef0GKgAY+ZJDx
-        loZKgQGbkocX1mBBwpwqXoVApUwQHdiAnKsiu7K3A8zlQwewK3kmYkumIHEIn0IAiyBg2B8C8ZGTKYey
-        myxQiNJk6nUObiB6MlXxYCctmWLLnJI+csMkmSp6qg3NZDoYSlMGdhWvLGzhjoIVvTNBajEA4dLUKwwm
-        RgiDUhzUWCRAoDQlyQIlryCwmeiAWd7dASWZAi2FSoEB0De5WIMFGePKyXAgby8wNJMpbQADAwAeqgoS
-        oZ5UtAAAAABJRU5ErkJggg==
+        iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAGESURBVDhP1ZQxS8NAFMevVpO7oIjg4tQm99K6SicHzWDB
+        9L1DcSi6qIgIfgHRyW4igh9CQRAdHN1EcHbxSyi46qIW5ZLG9qIFUxz0D3/I5X/55fIu7xj7F+I+TVlA
+        9xxwJxpLtWhB+MAlLkcTxpRjl2eL3czKc0Mm0KMlAfQeWdKJcOlVX3PAhs4F4NFn/o050KUBjB6StN85
+        yfbwnAVBfwykszTEsIfXaZ5WTgAeRjDAC1apDCQBl2qS+7jVzbanZkxUWzmrpMYZq+fTQWYNltSoBqbG
+        vUl4tNCqx7FeHQfcjYuN2zrnRSw4PlI3W26tZABtn6oCwmZcv9ptu+BqM3oh4OmXjTB9ZQAjKKi1BBob
+        95KsJ6CWI2lDuPSif6HO+5k/2dQv7DBjjT7dfrrF4nE9z32cZoWAp2f+SDbgeqtuNyNedThqPz2WdKDz
+        zD+2A+GE8OhJQyw3fIzh4ZuQOK/znlqPgwoEhM8tWJNLWkmyng4HLb10DnTHPVo1gqzH15/WB/FAw5vF
+        asHpAAAAAElFTkSuQmCC
 </value>
   </data>
   <data name="toolStripButtonExpand.ImageTransparentColor" type="System.Drawing.Color, System.Drawing">
     <value>Magenta</value>
   </data>
   <data name="toolStripButtonExpand.Size" type="System.Drawing.Size, System.Drawing">
-    <value>23, 24</value>
+    <value>24, 24</value>
   </data>
   <data name="toolStripButtonExpand.Text" xml:space="preserve">
     <value>Expand</value>
@@ -217,13 +242,13 @@
     <value>Expand Top-Level Bookmarks</value>
   </data>
   <data name="expandAllToolStripMenuItem.Size" type="System.Drawing.Size, System.Drawing">
-    <value>180, 22</value>
+    <value>135, 22</value>
   </data>
   <data name="expandAllToolStripMenuItem.Text" xml:space="preserve">
     <value>Expand All</value>
   </data>
   <data name="collapseAllToolStripMenuItem.Size" type="System.Drawing.Size, System.Drawing">
-    <value>180, 22</value>
+    <value>135, 22</value>
   </data>
   <data name="collapseAllToolStripMenuItem.Text" xml:space="preserve">
     <value>Collapse All</value>
@@ -231,20 +256,20 @@
   <data name="toolStripSplitButtonCollapse.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
         iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAFFSURBVDhP3ZOxSgRBDIa3cHdyT6AIsjubrazUQiwUixM3
-        k/XEwicQwQdQQRDB1vcRG0F9DsHKysLyDrwD1yQeKOsdynXeDyGZSfgZ+DLR9CkpaFGzS8sM8nARp+1l
-        azQVp7wEGG6TnB/GBoY9KGgTMk4Tz8+toqqlHsQp/TSFnNbB80CHxgUgn9ispydA6jrkK7mrY+QXM5lU
-        YtYDX21o7Xx1AFj2rDGdSnzYsZwTQxHuBdSxNZr6E2VP+zGWKy6jbQHYH4KqXVYeDW2+NOOrVaF3N9JI
-        wl7jqaOzBkUoQ8FnaghZ+WYmk8oMZR+t1r2cbsoup7bmBKtd+SmvCfK5NZrSdfj16+V8GvnOrMNwKDDe
-        7U4pY7gc2nzTwtY8YHU9irCGboCulo5+GtFjq6A1AdLVs3lMKnnVTZTynB0k2/mfKIo+AOhngqW543Bu
-        AAAAAElFTkSuQmCC
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAFCSURBVDhP3ZO/SgNBEMa3yN1OnsAgxL292cpKLcRCSZE/
+        NztnxMInEMEHUEEQwdb3ERsh+hyClZWFZQQVjMwaUmwIeqX3wTA77MePhW9WqdopdbQqXZsig9xfJqa7
+        HnuCEsNrgP4uzflhYaHfB0cdyNg0DD83XTkBw5+JoXko5LQtl2JaVIB8Gry2eALsjzXyNSBPEuSXmFdJ
+        gIM3sOWOnLUtD2WOPTVSav1u6DkxOH+foj+JPUF/StnSQYLFhs5oACv8MQ1qorPiOOaphi03wdJoDjKt
+        8BpLQ/GGULA/BsfnAoR27z3mVVIAOuqEs+xlvVPWOXWlp1juaeTXFPki9gTJOvz69XI+U3a4pNEfAfLX
+        LGX0VzFPqXZvGbC8idOdpWxpJKsl1h8QPTYdbQH2xjLHuEoC5FtluBUGw60w/xt9A2wUgoFftiOUAAAA
+        AElFTkSuQmCC
 </value>
   </data>
   <data name="toolStripSplitButtonCollapse.ImageTransparentColor" type="System.Drawing.Color, System.Drawing">
     <value>Magenta</value>
   </data>
   <data name="toolStripSplitButtonCollapse.Size" type="System.Drawing.Size, System.Drawing">
-    <value>32, 24</value>
+    <value>36, 24</value>
   </data>
   <data name="toolStripSplitButtonCollapse.Text" xml:space="preserve">
     <value>Collapse</value>
@@ -255,14 +280,14 @@
   <data name="toolStripButtonExpandCurrent.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
         iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAGOSURBVDhPvVS9SgNBED4Fd1dsBEHBwuR20/kENipIzN0u
-        +gZaWPgCIjaWPoGFhZ0oaBBrSwXBV1GihYVFEGKc725WDzcJOVE/GHZ+vvlmb+/2on/BmGnMS+OWBxk4
-        TB+AytKkiNP78ZrrDmPC2Ltopj7B3SGkTg9AVNru9tpV0Yizx9x9bg8hY3sBErkjeSaHNLYL49BjFFxp
-        0nOOQ0htL1kwg4jtCeKiqVp6yOUIMXo4DFEUpLPc8b40jY40qx34PgeUEiw2fgcNe8Y6tCDOC6sy9h15
-        +H4AcV6LnF/ZIb3ZF6ylBGV1bdv7quLaas614RcHlRL0UNX0DTmYitNM1ONHgkCf73AYwaTZS1CZdBPG
-        4SdywaTJYYhgh7o+reLkGjkYfOS4Wm6Hwrh1uttPmZCxRzAWaNENcuDk8aAd8l2mz+I4I5vkgc4u4XIk
-        dGLp7j76IRmHergcgprPQMqIeBT6nXHpC7MrUyR65XlCu1OuhFBVuyi0vaXpG5zqCxm7LfpR3CjTWODU
-        XyCKPgDrXcUFGj58dAAAAABJRU5ErkJggg==
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAGNSURBVDhPvZO/SgNBEMZXIbsrNgFBwX/J7qTzCWyMEGNu
+        Z9E30MLCFxCxsfQJLCzsRMGEYJ1SQfBVFLWwsAhCjMx6e142IV6C+MGww8y3v5s57hj7D+WgtiLArg8L
+        8oT3+lUo57kyD1Ml280SHPCezVWnQ0wioc0JGaXGw3CiMKTGo9h7HHISCYV1MjHGJnrqgF2KdI0xNkle
+        AeY6qP9IaGzGQCeu8CJcU5bMqe87oMZmAgiVBnJlDnwuYKMjoNKhPP3AkYDpi6G4Mq90ZgbS+3LrAX5S
+        3a8be97TnkxAyodNKDW+0TkSUBS39n0uF21bLtg25WO/Qy+5ZD78ynLZOKjXWEBXH/wdZgFGjUFACWaX
+        Iqx/A6NGWE/UN6GuzkoVtZKVVdSimm+PNCEHu80Lmy8OBHhGQTkv4DNXaMnz+4Txvyw1ntOZg+qjAIx8
+        n+sIcxA9+Yc4oMJ6LyUlAXjl13OrFMr50MPmKzMCzI33cW0vQ0siWcQ1rvFOAu6EvVBC2T1ZMrcSaqth
+        70/1BZbNxOApV+D6AAAAAElFTkSuQmCC
 </value>
   </data>
   <data name="toolStripButtonExpandCurrent.ImageScaling" type="System.Windows.Forms.ToolStripItemImageScaling, System.Windows.Forms">
@@ -283,19 +308,19 @@
   <data name="toolStripButtonClose.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
         iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAEUSURBVDhP5VRBa8IwGO2lTT1u3mQoTbzpYXj2ZKdrElCH
-        4E/xIHiYv9nadlP0i3uGQbbSijcfFMJ773t8afLFe3S04mYo9JpF+g3Mv2CRHIdcbry2fgLlggn92ejq
-        UyjUMYjkArQDoxnPxcvlCrQLX7wPyLhD6CEQegrJIhBqZjR4dj7XfUh/I+TJkIwpCr6ZUAkk2oFKDAct
-        NV5I5UBohsKCcTlCWAEuqxx2BeNJTIW5DRDqC+vcaLDVg+mMAi5d/e4Wcn3cNRBh1/+Ymw/rrHaocyh0
-        IDcfCsLuc238jnol4x4FdLHlHJJFwPUHaT9TQl4ahh4kF9TBFsbS0SN9aUPLRs8+DhXumX0cXibPoB4T
-        nncGvBCB7WZU/eEAAAAASUVORK5CYII=
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAEWSURBVDhP5ZQ/T8MwEMWzxD5GyoYQJD42GFDnTrTg+CyV
+        IiQ+CgMSA3zm/klpK5Bjx2qvamVQt/6mKO/d8yX2OcuOnPP+GaB9l6UdcIkjS/MAynxkl/aUaxGJ9vPk
+        2v4A6pUozQvXW5zmPI1XmTeuR3LUXVA0DqFLgXbIPQLpyWk+jMa5srfcswGoqgeoJ01BQQuJVLWae3bv
+        woIT592s3oEPpZkP1XOpzL0P03MfRrPksBapqj4UVMeAgr5D17XTuD8J11nb1Xq33JfMQQObsPgfqV7/
+        /D+Hbm0KUvXvTTnoscmv6A5QT0PBUqAZcY9Q9jlOCeppjvqGeyIS6SsY944eIL0mjV68HBLOWbwcLh47
+        XDsyfgFHzYF27OKNawAAAABJRU5ErkJggg==
 </value>
   </data>
   <data name="toolStripButtonClose.ImageTransparentColor" type="System.Drawing.Color, System.Drawing">
     <value>Magenta</value>
   </data>
   <data name="toolStripButtonClose.Size" type="System.Drawing.Size, System.Drawing">
-    <value>23, 24</value>
+    <value>24, 24</value>
   </data>
   <data name="toolStripButtonClose.Text" xml:space="preserve">
     <value>toolStripButton1</value>
@@ -325,30 +350,6 @@
     <value>_container.Panel1</value>
   </data>
   <data name="&gt;&gt;toolStripBookmark.ZOrder" xml:space="preserve">
-    <value>0</value>
-  </data>
-  <data name="_bookmarks.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
-    <value>Top, Bottom, Left, Right</value>
-  </data>
-  <data name="_bookmarks.Location" type="System.Drawing.Point, System.Drawing">
-    <value>0, 30</value>
-  </data>
-  <data name="_bookmarks.Size" type="System.Drawing.Size, System.Drawing">
-    <value>200, 349</value>
-  </data>
-  <data name="_bookmarks.TabIndex" type="System.Int32, mscorlib">
-    <value>0</value>
-  </data>
-  <data name="&gt;&gt;_bookmarks.Name" xml:space="preserve">
-    <value>_bookmarks</value>
-  </data>
-  <data name="&gt;&gt;_bookmarks.Type" xml:space="preserve">
-    <value>PdfiumViewer.NativeTreeView, PdfiumViewer, Version=2.13.0.0, Culture=neutral, PublicKeyToken=91e4789cfb0609e0</value>
-  </data>
-  <data name="&gt;&gt;_bookmarks.Parent" xml:space="preserve">
-    <value>_container.Panel1</value>
-  </data>
-  <data name="&gt;&gt;_bookmarks.ZOrder" xml:space="preserve">
     <value>1</value>
   </data>
   <data name="&gt;&gt;_container.Panel1.Name" xml:space="preserve">
@@ -362,6 +363,9 @@
   </data>
   <data name="&gt;&gt;_container.Panel1.ZOrder" xml:space="preserve">
     <value>0</value>
+  </data>
+  <data name="_container.Panel1MinSize" type="System.Int32, mscorlib">
+    <value>125</value>
   </data>
   <data name="_renderer.CompareBounds" mimetype="application/x-microsoft.net.object.binary.base64">
     <value>
@@ -390,7 +394,7 @@
     <value>_renderer</value>
   </data>
   <data name="&gt;&gt;_renderer.Type" xml:space="preserve">
-    <value>PdfiumViewer.PdfRenderer, PdfiumViewer, Version=2.13.0.0, Culture=neutral, PublicKeyToken=91e4789cfb0609e0</value>
+    <value>PdfiumViewer.PdfRenderer, PdfiumViewer, Version=2.13.0.0, Culture=neutral, PublicKeyToken=null</value>
   </data>
   <data name="&gt;&gt;_renderer.Parent" xml:space="preserve">
     <value>_container.Panel2</value>
