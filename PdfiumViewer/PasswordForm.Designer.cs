@@ -60,7 +60,6 @@
             // 
             // _acceptButton
             // 
-            this._acceptButton.AutoSize = true;
             this._acceptButton.Location = new System.Drawing.Point(160, 56);
             this._acceptButton.Name = "_acceptButton";
             this._acceptButton.Size = new System.Drawing.Size(75, 22);
@@ -71,11 +70,8 @@
             // 
             // _cancelButton
             // 
-            this._cancelButton.AutoSize = true;
-            this._cancelButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this._cancelButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
             this._cancelButton.Location = new System.Drawing.Point(241, 56);
-            this._cancelButton.MinimumSize = new System.Drawing.Size(75, 22);
             this._cancelButton.Name = "_cancelButton";
             this._cancelButton.Size = new System.Drawing.Size(75, 22);
             this._cancelButton.TabIndex = 2;
@@ -139,9 +135,8 @@
             // PasswordForm
             // 
             this.AcceptButton = this._acceptButton;
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.AutoSize = true;
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             this.CancelButton = this._cancelButton;
             this.ClientSize = new System.Drawing.Size(337, 97);
             this.Controls.Add(this.tableLayoutPanel1);

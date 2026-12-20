@@ -309,6 +309,12 @@ namespace PdfiumViewer
         [DllImport("user32.dll")]
         public static extern int SetScrollInfo(HandleRef hwnd, int fnBar, [In] SCROLLINFO lpsi, bool fRedraw);
 
+        [DllImport("user32.dll", ExactSpelling = true)]
+        internal static extern uint GetDpiForWindow(IntPtr hWnd);
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        internal static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string pszSubIdList);
+
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         public static extern UIntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, IntPtr lParam);
 

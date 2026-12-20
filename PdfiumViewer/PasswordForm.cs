@@ -10,6 +10,9 @@ namespace PdfiumViewer
 {
     internal partial class PasswordForm : Form
     {
+        private readonly float _fontPixelsAt96Dpi;
+        private Font _scaledFont;
+
         public string Password
         {
             get { return _password.Text; }
@@ -25,6 +28,38 @@ namespace PdfiumViewer
             _acceptButton.Text = PdfDocument.PasswordDialogAcceptText ?? _acceptButton.Text;
             _cancelButton.Text = PdfDocument.PasswordDialogCancelText ?? _cancelButton.Text;
             UpdateEnabled();
+
+            // The default dialog font keeps its logical pixel height at process startup.
+            _fontPixelsAt96Dpi = Font.SizeInPoints * 96 / 72 * Font.GetHeight() / Font.GetHeight(96);
+            Disposed += delegate
+            {
+                if (_scaledFont != null)
+                {
+                    _scaledFont.Dispose();
+                }
+            };
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            ApplyDpiFont((int)CurrentAutoScaleDimensions.Width);
+            base.OnLoad(e);
+        }
+
+        private void ApplyDpiFont(int dpi)
+        {
+            if (_scaledFont != null)
+            {
+                return;
+            }
+
+            _scaledFont = new Font(Font.FontFamily, _fontPixelsAt96Dpi * dpi / 96, Font.Style,
+                GraphicsUnit.Pixel, Font.GdiCharSet, Font.GdiVerticalFont);
+            Font = _scaledFont;
+
+            // Size the client area from the localized content after applying the new font.
+            Size preferred = tableLayoutPanel1.GetPreferredSize(Size.Empty);
+            ClientSize = new Size(preferred.Width + Padding.Horizontal, preferred.Height + Padding.Vertical);
         }
 
         private void _password_TextChanged(object sender, EventArgs e)

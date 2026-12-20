@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Drawing;
 using System.Reflection.Emit;
-using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Expando;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,14 +21,17 @@ namespace PdfiumViewer
         // Constants for the SendMessage() method.
         private const int WM_HSCROLL = 276;
         private const int SB_LEFT = 6;
-        [DllImport("user32.dll")]
-        private static extern int SendMessage(IntPtr hWnd, int wMsg,
-                                          int wParam, int lParam);
 
         private IPdfDocument _document;
         private bool _showBookmarks;
         private bool preventPageRefresh;
         private int bookmarkPage;
+        private ToolStripItem[] _bookmarkImageItems;
+        private Image[] _bookmarkNormalImages;
+        private Image[] _bookmarkHighDpiImages;
+        private int _bookmarkImageDpi;
+        private bool _bookmarkWidthScaled;
+        private int _bookmarkMinimumWidth;
 
         /// <summary>
         /// Gets or sets the PDF document.
@@ -138,6 +141,10 @@ namespace PdfiumViewer
             bool visible = _showBookmarks && _document != null && _document.Bookmarks.Count > 0;
 
             _container.Panel1Collapsed = !visible;
+            if (visible)
+            {
+                UpdateBookmarkWidth(_bookmarkImageDpi);
+            }
 
             if (visible || construct)
             {
@@ -335,6 +342,19 @@ namespace PdfiumViewer
             DefaultPrintMode = PdfPrintMode.CutMargin;
 
             InitializeComponent();
+            _bookmarkMinimumWidth = _container.Panel1MinSize;
+            _bookmarkImageItems = new ToolStripItem[]
+            {
+                toolStripButtonExpand, toolStripSplitButtonCollapse, toolStripButtonExpandCurrent
+            };
+            _bookmarkNormalImages = new Image[_bookmarkImageItems.Length];
+            _bookmarkHighDpiImages = new Image[_bookmarkImageItems.Length];
+            for (int i = 0; i < _bookmarkImageItems.Length; i++)
+            {
+                ToolStripItem item = _bookmarkImageItems[i];
+                _bookmarkNormalImages[i] = item.Image;
+                _bookmarkHighDpiImages[i] = (Image)Properties.Resources.ResourceManager.GetObject(item.Name + "HighDpiImage");
+            }
 
             ShowToolbar = true;
             ShowBookmarks = true;
@@ -344,6 +364,73 @@ namespace PdfiumViewer
             bookmarkPage = -1;
 
             UpdateEnabled();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            UpdateBookmarkImages();
+        }
+
+        // Scale the bookmark toolbar independently of the tree font and PDF renderer.
+        private void UpdateBookmarkImages()
+        {
+            if (IsDisposed || !IsHandleCreated || DesignMode || _bookmarkImageItems == null || _bookmarkImageDpi != 0)
+            {
+                return;
+            }
+
+            int dpi;
+            try
+            {
+                dpi = (int)NativeMethods.GetDpiForWindow(Handle);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                dpi = 96;
+            }
+
+            _bookmarkImageDpi = dpi > 0 ? dpi : 96;
+            UpdateBookmarkWidth(_bookmarkImageDpi);
+            int size = (int)Math.Round(20 * _bookmarkImageDpi / 96.0);
+            toolStripBookmark.SuspendLayout();
+            try
+            {
+                toolStripBookmark.ImageScalingSize = new Size(size, size);
+                for (int i = 0; i < _bookmarkImageItems.Length; i++)
+                {
+                    _bookmarkImageItems[i].Image = _bookmarkImageDpi > 96 ? _bookmarkHighDpiImages[i] : _bookmarkNormalImages[i];
+                }
+
+                // The Close button keeps its original image but must refresh its cached layout.
+                toolStripButtonClose.ImageScaling = ToolStripItemImageScaling.None;
+                toolStripButtonClose.ImageScaling = ToolStripItemImageScaling.SizeToFit;
+            }
+            finally
+            {
+                toolStripBookmark.ResumeLayout(true);
+            }
+        }
+
+        private void UpdateBookmarkWidth(int dpi)
+        {
+            if (dpi <= 96 || _bookmarkWidthScaled || _container.Panel1Collapsed)
+            {
+                return;
+            }
+
+            int available = _container.ClientSize.Width - _container.Panel2MinSize - _container.SplitterWidth;
+            if (available < 0)
+            {
+                return;
+            }
+
+            int minimum = Math.Min(available, (int)Math.Round(_bookmarkMinimumWidth * dpi / 96.0));
+            int preferred = (int)Math.Round(_container.SplitterDistance * dpi / 96.0);
+            _container.Panel1MinSize = Math.Min(_container.Panel1MinSize, minimum);
+            _container.SplitterDistance = Math.Min(available, Math.Max(minimum, preferred));
+            _container.Panel1MinSize = minimum;
+            _bookmarkWidthScaled = true;
         }
 
         private void UpdateEnabled()
@@ -576,7 +663,7 @@ namespace PdfiumViewer
             node?.EnsureVisible();
 
             // ..and afterwards we scroll to the left again!
-            SendMessage(_bookmarks.Handle, WM_HSCROLL, SB_LEFT, 0);
+            NativeMethods.SendMessage(_bookmarks.Handle, WM_HSCROLL, new IntPtr(SB_LEFT), IntPtr.Zero);
         }
 
         private void toolStripButtonClose_Click(object sender, EventArgs e)

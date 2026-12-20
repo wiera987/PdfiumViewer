@@ -290,9 +290,6 @@
         70/1BZbNxOApV+D6AAAAAElFTkSuQmCC
 </value>
   </data>
-  <data name="toolStripButtonExpandCurrent.ImageScaling" type="System.Windows.Forms.ToolStripItemImageScaling, System.Windows.Forms">
-    <value>None</value>
-  </data>
   <data name="toolStripButtonExpandCurrent.ImageTransparentColor" type="System.Drawing.Color, System.Drawing">
     <value>Magenta</value>
   </data>
